@@ -21,7 +21,7 @@
 #include <time.h>
 
 #define APP_NAME  L"USB_safely"
-#define APP_VER   L"V2.1.2"
+#define APP_VER   L"V2.1.3"
 #define REG_KEY   L"Software\\USBsafely"
 #define REG_UNINS L"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\USBsafely"
 
@@ -257,7 +257,7 @@ static void DoInstall(HWND wnd)
     Log(wnd, L"[5/6] 写入注册表（卸载项）...\r\n");
     SetRegStr(HKEY_CURRENT_USER, REG_KEY, L"InstallPath", g_install);
     SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"DisplayName", APP_NAME L" U盘锁");
-    SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"DisplayVersion", L"2.1.2");
+    SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"DisplayVersion", L"2.1.3");
     SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"Publisher", L"APPLE_INT · Geek-Hub");
     SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"DisplayIcon", mainExe);
     SetRegStr(HKEY_CURRENT_USER, REG_UNINS, L"InstallLocation", g_install);
@@ -357,6 +357,20 @@ static void DoUninstall(HWND wnd)
 #define IDC_GO       1005
 #define IDC_UNPIN    1006
 
+/* 给窗口内所有 STATIC 子控件显式设置字体：
+   STATIC 默认走系统 GUI 字体（缺中文回退时不显示汉字），显式设字体保证各字体环境下一致 */
+static BOOL CALLBACK SetStaticFontCB(HWND c, LPARAM lp)
+{
+    wchar_t cls[32];
+    if (GetClassNameW(c, cls, 32) && wcscmp(cls, L"Static") == 0)
+        SendMessageW(c, WM_SETFONT, (WPARAM)lp, TRUE);
+    return TRUE;
+}
+static void SetStaticFont(HWND parent, HFONT f)
+{
+    EnumChildWindows(parent, SetStaticFontCB, (LPARAM)f);
+}
+
 static LRESULT CALLBACK SetupWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -388,6 +402,7 @@ static LRESULT CALLBACK SetupWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
             SendMessageW(g_hPin1, WM_SETFONT, (WPARAM)fn, TRUE);
             SendMessageW(g_hPin2, WM_SETFONT, (WPARAM)fn, TRUE);
             SendMessageW(g_hLog, WM_SETFONT, (WPARAM)fb, TRUE);
+            SetStaticFont(wnd, fn);   /* STATIC 标签显式设字体 */
         } else {
             CreateWindowW(L"STATIC", L"USB_safely U盘锁 卸载程序 " APP_VER, WS_CHILD|WS_VISIBLE, 20, 15, 420, 28, wnd, NULL, g_hInst, NULL);
             wchar_t loc[MAX_PATH + 64];
@@ -403,6 +418,7 @@ static LRESULT CALLBACK SetupWndProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
             SendMessageW(go, WM_SETFONT, (WPARAM)f, TRUE);
             SendMessageW(g_hUnPin, WM_SETFONT, (WPARAM)fn, TRUE);
             SendMessageW(g_hLog, WM_SETFONT, (WPARAM)fb, TRUE);
+            SetStaticFont(wnd, fn);
         }
         /* 标题字体 */
         HWND hTitle = GetWindow(wnd, GW_CHILD);

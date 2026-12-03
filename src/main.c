@@ -35,7 +35,7 @@ DEFINE_GUID(GUID_DEVINTERFACE_DISK,
     0x53f56307L, 0xb6bf, 0x11d0, 0x94, 0xd2, 0x00, 0xa0, 0xc9, 0x1e, 0xfb, 0x8b);
 
 #define APP_NAME     L"USB_safely"
-#define APP_VER      L"V2.1.2"
+#define APP_VER      L"V2.1.3"
 #define TEAM_NAME    L"APPLE_INT · Geek-Hub"
 #define MAX_PWD      500      /* 密钥模式上限（DESIGN.md 第三节） */
 
@@ -410,6 +410,19 @@ static LRESULT ModernStatic(HDC dc)
     SetTextColor(dc, CLR_TEXT);
     return (LRESULT)GetStockObject(NULL_BRUSH);
 }
+/* 给窗口内所有 STATIC 子控件显式设置字体（缺中文回退环境下保证汉字正常） */
+static BOOL CALLBACK SetStaticFontCB(HWND c, LPARAM lp)
+{
+    wchar_t cls[32];
+    if (GetClassNameW(c, cls, 32) && wcscmp(cls, L"Static") == 0)
+        SendMessageW(c, WM_SETFONT, (WPARAM)lp, TRUE);
+    return TRUE;
+}
+static void SetStaticFont(HWND parent, HFONT f)
+{
+    EnumChildWindows(parent, SetStaticFontCB, (LPARAM)f);
+}
+
 static LRESULT ModernEdit(HDC dc)
 {
     if (!g_hEditBrush) g_hEditBrush = CreateSolidBrush(RGB(30, 38, 60));
@@ -916,6 +929,7 @@ static LRESULT CALLBACK VerifyProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
         SendMessageW(g_hVerifyEdit, WM_SETFONT, (WPARAM)fn, TRUE);
         SendMessageW(ok, WM_SETFONT, (WPARAM)fn, TRUE);
         SendMessageW(no, WM_SETFONT, (WPARAM)fn, TRUE);
+        SetStaticFont(wnd, fn);
         DeleteObject(fn);
         SetFocus(g_hVerifyEdit);
         return 0;
@@ -934,6 +948,10 @@ static LRESULT CALLBACK VerifyProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
         if (id == 102) {
             wchar_t buf[MAX_PWD + 1];
             GetWindowTextW(g_hVerifyEdit, buf, MAX_PWD + 1);
+            /* v2.1.3：与锁屏输入一致——字母模式统一转大写后再校验，
+               否则字母密码（存大写哈希）在此验证框输小写会"输什么都不对" */
+            if (g_state.mode == 2)
+                for (wchar_t *p = buf; *p; p++) if (*p >= L'a' && *p <= L'z') *p = *p - L'a' + L'A';
             wcscpy(g_verifyBuf, buf);
             g_verifyOk = CheckPassword(buf);
             DestroyWindow(wnd);
@@ -1055,6 +1073,7 @@ static LRESULT CALLBACK SuperProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
         SendMessageW(g_hSupNew2, WM_SETFONT, (WPARAM)fn, TRUE);
         SendMessageW(g_hSupForget, WM_SETFONT, (WPARAM)fn, TRUE);
         SendMessageW(g_hSupFmt, WM_SETFONT, (WPARAM)fn, TRUE);
+        SetStaticFont(wnd, fn);
         DeleteObject(f); DeleteObject(fn);
         SendMessageW(g_hSupFmt, BM_SETCHECK, g_state.formatOn ? BST_CHECKED : BST_UNCHECKED, 0);
         return 0;
@@ -1244,6 +1263,7 @@ static LRESULT CALLBACK SetupProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp)
         SendMessageW(chg, WM_SETFONT, (WPARAM)f, TRUE);
         SendMessageW(g_hVerLabel, WM_SETFONT, (WPARAM)f, TRUE);
         SendMessageW(g_hAbout, WM_SETFONT, (WPARAM)fn, TRUE);
+        SetStaticFont(wnd, fn);   /* 所有分组/输入标签显式设字体 */
         DeleteObject(f); DeleteObject(fn);
         return 0;
     }
